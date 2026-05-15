@@ -1,18 +1,15 @@
-# Project Status — Mai Hu Kabadiwala
-
-**Last updated:** 2026-09-23
-**Version:** 2.7.0
-
-I'll create this as a file you can drop into your repo. Save it as `apps/backend/STATUS.md` (or anywhere you prefer).
-
----
-
-```markdown
 # Mai Hu Kabadiwala — Project Status
 
 **Last updated:** 2026-09-23
-**Backend version:** 2.7.0
+**Backend version at time of audit:** 2.7.0
 **Status:** Core loop functional end-to-end
+
+> **Scope of this snapshot:** this is a point-in-time audit, not a live coverage report.
+> The current backend reports version 3.0.0 and adds routers for demands,
+> opportunities, admin, risk, ML valuation/prediction, offline sync, and a recycler
+> console. Those endpoints are not reflected in the scorecard below; no coverage
+> percentages have been revised upward as a result. See the [architecture](architecture.md)
+> for the full specification.
 
 ---
 
@@ -44,7 +41,7 @@ Three components. Backend is the source of truth. Both clients talk to it.
 | **SQLite persistence** | `apps/backend/data/mhk.db`, survives restarts |
 | **SQLAlchemy ORM** | 5 tables: `lots`, `handovers`, `aggregator_pools`, `recyclers`, `collectors` |
 | **Schema** | Defined in `apps/backend/db.py` |
-| **Seeders** | 3 demo lots + 4 recyclers + 1 collector on first boot |
+| **Seeders** | 3 demo lots + 1 collector inline on first boot; recyclers only when `apps/backend/data/recyclers_seed.json` is present (file is not committed) |
 | **Config** | `EXPO_PUBLIC_*` env vars, no magic constants in code |
 
 ### Backend — Features
@@ -57,7 +54,7 @@ Three components. Backend is the source of truth. Both clients talk to it.
 | **Handover settlement** | `POST /v1/handover/confirm` | ✅ Real (UTR simulated) |
 | **EPR credit generation** | SHA256 hash + certificate ID | ✅ Real |
 | **Spatial recycler matching** | `GET /v1/marketplace/offers` | ✅ Real (Haversine math) |
-| **Recycler directory** | Loaded from `data/recyclers_seed.json` | ✅ Real (data not code) |
+| **Recycler directory** | Loaded from `apps/backend/data/recyclers_seed.json` when present | ✅ Real (data not code; seed file not committed) |
 | **Collector registration** | `POST /v1/collectors/register` | ✅ Real |
 | **Collector login (phone)** | `POST /v1/collectors/login` | ✅ Real |
 | **Collector profile + stats** | `GET/PATCH /v1/collectors/{id}` | ✅ Real |
@@ -258,7 +255,7 @@ cd apps\backend
 python test_backend.py
 ```
 
-**Result:** All 22 assertions pass. Covers:
+**Recorded result (at time of audit):** all 22 assertions pass. This suite was not re-run during the repository cleanup because FastAPI/SQLAlchemy and the CLIP dependencies are not installed in this environment. Covers:
 - Health endpoint
 - Lots CRUD
 - PIN generation + verification
@@ -271,12 +268,9 @@ python test_backend.py
 
 ### Manual collector test
 
-```powershell
-cd apps\backend
-.\test_collectors.ps1
-```
-
-Tests register / login / KYC flow for collectors.
+The collector register / login / KYC flow can be exercised through the Swagger UI at
+`http://localhost:8000/docs`. An earlier `test_collectors.ps1` helper was referenced by
+this audit but is not included in this repository.
 
 ### CLIP vision test (deferred)
 
@@ -362,10 +356,8 @@ Open http://localhost:3000
    - Shows India's e-waste scale from national context endpoint
    - Effort: 30 min
 
-4. **Write `README.md` + demo script**
-   - One-command startup
-   - Step-by-step demo flow
-   - Effort: 1 hour
+4. **Write `README.md` + demo script** — README and step-by-step demo flow are now in
+   `README.md` and [demo-script.md](demo-script.md); a one-command startup is still open
 
 ### Medium Priority — Polish
 
@@ -515,4 +507,3 @@ index.html                         → Single-file portal (talks to backend)
 ---
 
 *Generated 2026-09-23 by the project maintainers.*
-```

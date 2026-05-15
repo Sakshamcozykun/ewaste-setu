@@ -1,12 +1,17 @@
+# Dependencies and build output
 node_modules/
-.expo/
 dist/
+.expo/
 *.jks
 *.keystore
+
+# Environment / secrets — never commit real credentials
 .env
 .env.*
 !.env.example
+
 # Python
+**/__pycache__/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -14,13 +19,11 @@ __pycache__/
 venv/
 env/
 
-# SQLite database (regenerated on first run)
-data/
+# SQLite database (created on first backend boot)
+apps/backend/data/*.db
 *.db
 
-# Env
-.env
-
-# IDE
+# Editors / OS
 .vscode/
 .idea/
+.DS_Store
