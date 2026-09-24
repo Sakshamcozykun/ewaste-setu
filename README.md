@@ -1,77 +1,50 @@
-# Mai Hu Kabadiwala (मैं हूँ कबाड़ीवाला)
+# mai hu kabadiwala (मैं हूँ कबाड़ीवाला)
 
-![Backend: FastAPI](https://img.shields.io/badge/backend-FastAPI-009688?logo=fastapi)
-![Mobile: React Native / Expo](https://img.shields.io/badge/mobile-React%20Native%20%2F%20Expo-076585?logo=expo)
-![Database: SQLite](https://img.shields.io/badge/database-SQLite-003B57?logo=sqlite)
-![Vision: CLIP](https://img.shields.io/badge/vision-CLIP-EC4899?logo=openai)
-![License: MIT](https://img.shields.io/badge/license-MIT-green)
+e-waste, a phone, a PIN, and a few recyclers.
 
-An e-waste collector captures a pickup, vision identifies the material, the lot is
-valued, recyclers bid, a PIN-verified handover settles it, and the collector sees the
-earnings — a complete collector-to-recycler loop.
+a collector logs a pickup, snaps a photo, finds out what the material is, sees a price, picks an offer, hands the lot over with a PIN, then checks the earnings. that loop is the whole point. everything else here is in service of it.
 
-## Architecture
+## what this is
 
-```text
- ┌──────────────────────┐   ┌──────────────────────┐   ┌──────────────────────┐
- │ collector-mobile     │   │ recycler-web         │   │ admin-web            │
- │ Expo / React Native  │   │ static HTML/JS       │   │ static HTML/JS       │
- └──────────┬───────────┘   └──────────┬───────────┘   └──────────┬───────────┘
-            │ HTTP/JSON                 │ HTTP/JSON                 │ HTTP/JSON
-            └───────────────┬───────────┴───────────────────────────┘
-                            ▼
-                ┌───────────────────────────────┐
-                │ backend — FastAPI, /api/v1    │
-                │ lots · offers · handover ·    │
-                │ collectors · demands · risk · │
-                │ reports · sync · admin        │
-                └───────────────┬───────────────┘
-                                ▼
-              ┌────────────────────────────────────┐
-              │ SQLite file (source of truth) +    │
-              │ local CLIP vision + seed files     │
-              └────────────────────────────────────┘
-```
+a working prototype of the collector side of e-waste. the backend is FastAPI on `/api/v1`. sqlite is the source of truth at `apps/backend/data/mhk.db`. the phone app is Expo. the recycler and admin consoles are just static HTML and JS, so there is no build step for them.
 
-The backend owns persistent state; both clients are thin consumers. Interactive API
-docs are served at `http://localhost:8000/docs`, and `GET /health` reports which
-components are real and which are simulated.
+stack, if you care. python and FastAPI on the server, React Native through Expo on the phone, sqlite in both places, local CLIP for the vision, plain HTML/JS for the web consoles.
 
-## Components
+interactive API docs are at [localhost:8000/docs](http://localhost:8000/docs). `/health` says what is real and what is still pretending.
 
-| Component | Location | What it does |
-|---|---|---|
-| Backend API | `apps/backend/` | FastAPI + SQLAlchemy/SQLite, PIN handover, marketplace, valuation, EPR, reports |
-| Collector app | `apps/collector-mobile/` | Expo app: on-device SQLite, voice/TTS, i18n, camera capture, offers, earnings |
-| Recycler console | `apps/recycler-web/` | Single-page console: verify PIN, confirm weight, view UTR and EPR receipt |
-| Admin console | `apps/admin-web/` | Single-page oversight dashboard backed by `/api/v1/admin` |
-| Docs | `docs/` | [Status](docs/status.md), [architecture](docs/architecture.md), [demo script](docs/demo-script.md) |
+## why i made it
 
-## Prerequisites
+i wanted to see how far the day-to-day loop could go with free, local tools. no paid vision API. no hosted database. no merchant account. a kabadiwala should be able to capture a pickup, get a fair idea of its value, and prove the handover happened. the PIN part mattered to me. the backend owns the PIN and checks it, so the handover is not just a checkbox on a screen.
 
-- Python 3.10+ with pip (3.13 was used in development)
-- Node.js 20+ and npm 10+
-- Expo Go on a physical device, or an Android emulator / web browser, for the mobile app
-- `torch` installed separately for CLIP inference (first run downloads model weights)
+the money side is honestly fake for now. i would rather say that out loud than dress it up.
 
-## Quick start
+## the pieces
 
-### 1. Backend
+- `apps/backend` is the FastAPI app. lots, offers, valuation, handover, collectors, EPR receipts, reports, sync, and admin all live behind `/api/v1`. sqlite state is in `apps/backend/data/mhk.db`. CLIP runs locally, so there is no vision API key.
+- `apps/collector-mobile` is the Expo app. camera capture, local sqlite for offline work, voice and TTS, i18n in english/hindi/marathi, offers, handover, and earnings. it talks to the backend over HTTP.
+- `apps/recycler-web` is the recycler console. enter a lot id and PIN, verify, confirm the delivered weight, and see the UTR and EPR receipt.
+- `apps/admin-web` is the admin console. it reads the `/api/v1/admin` endpoints and starts the same way as the recycler one.
+- `docs` has the long-form notes. start with [architecture](docs/architecture.md), then [status](docs/status.md), then [demo script](docs/demo-script.md).
+
+python 3.10+ and pip on the backend side, node 20+ and npm 10+ for the phone app. expo go on a device, an emulator, or a browser. torch gets installed separately and the first run pulls model weights.
+
+## run it
+
+### backend
 
 ```bash
 cd apps/backend
-python -m venv .venv && source .venv/bin/activate   # Windows: .venv\Scripts\activate
+python -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 pip install torch --index-url https://download.pytorch.org/whl/cpu
 python -m uvicorn main:app --reload --port 8000
 ```
 
-The SQLite database is created on first boot at `apps/backend/data/mhk.db`. The server
-seeds demo lots and a collector; recyclers are loaded from
-`apps/backend/data/recyclers_seed.json` if that (untracked) file is provided. Stop and
-delete `mhk.db` to reset the demo state.
+on windows the activate line is `.venv\Scripts\activate`. the database is created on first boot. a few demo lots and one collector get seeded. recyclers come from `apps/backend/data/recyclers_seed.json` if that untracked file is there.
 
-### 2. Collector mobile app
+if the demo state gets stale, stop the server and delete `mhk.db`. next boot starts fresh. do not keep real keys, passwords, or payment credentials in source files. `.env.example` is copied to an untracked `.env`, and the values in the example files are placeholders.
+
+### collector app
 
 ```bash
 cd apps/collector-mobile
@@ -80,107 +53,68 @@ npm install
 npx expo start --clear
 ```
 
-Scan the QR code with Expo Go, press `a` for an Android emulator, or `w` for web.
-Set `EXPO_PUBLIC_API_BASE_URL` in `.env` to a host the device can reach:
-`http://10.0.2.2:8000/api` for the Android emulator, or your machine's LAN IP for a
-physical device (plain `localhost` only works on the same host/web).
+scan the QR with expo go, press `a` for an android emulator, or `w` for web. set `EXPO_PUBLIC_API_BASE_URL` in `.env` to something the device can actually reach. `http://10.0.2.2:8000/api` works for the android emulator. a physical device needs your machine's LAN IP. plain `localhost` only works on the same host or on web.
 
-### 3. Recycler web console
+### recycler console
 
 ```bash
 cd apps/recycler-web
 python -m http.server 3000
 ```
 
-Open `http://localhost:3000`. The console targets `http://localhost:8000` by default;
-change the API base in `index.html` if the backend runs elsewhere. The admin console in
-`apps/admin-web/` starts the same way on a different port.
+open `http://localhost:3000`. it points at `http://localhost:8000` by default, change the API base in `index.html` if the backend is elsewhere. `apps/admin-web` starts the same way on a different port.
 
-## 8-step demo
-
-1. Mobile: log in as `+919876543210` → Home.
-2. Collect: capture a photo, set material **Copper** and weight **35 kg**.
-3. Market: check the best price and compare live recycler offers.
-4. Select an offer → a lot is created on the backend.
-5. Handover: read the server-issued pickup PIN.
-6. Recycler console: enter Lot ID + PIN → verify.
-7. Enter delivered weight → confirm → UTR and EPR certificate appear.
-8. Mobile: the lot flips to `PAID` and Home stats refresh.
-
-For the new-collector signup and simulated-KYC walkthrough, see
-[docs/demo-script.md](docs/demo-script.md).
-
-## Real vs simulated
-
-Work against `/health` and the [project status](docs/status.md) for the honest breakdown.
-In short: SQLite persistence, PIN generation/verification, CLIP vision, spatial offer
-matching, collector accounts, EPR receipts, aggregator pooling, and the traceability
-handover are implemented. Payments/settlement UTRs, KYC identity checks, CPCB report
-numbers, the price forecast, and national-context figures are simulated or configurable —
-they are labelled as such in code and in the API. OTP delivery in the demo uses the
-fixed code `1234`. The status document is a dated audit: it reports roughly 55% of the
-original 25-category spec, and newer backend routers are not counted as extra coverage.
-
-Never put real API keys, passwords, or payment credentials in source files. Copy
-`.env.example` to an untracked `.env` for local configuration; sample values in the
-`*.env.example` files are placeholders.
-
-## Project structure
-
-```text
-.
-├── apps/
-│   ├── backend/           # FastAPI app, routers, services, SQLAlchemy models, tests
-│   │   ├── db.py          # SQLite engine, schema, demo seeders
-│   │   ├── main.py        # App, CORS, router registration, /health
-│   │   ├── models/        # Pydantic schemas
-│   │   ├── routers/       # /api/v1 endpoints
-│   │   ├── services/      # Lots, matching, collectors, EPR, risk, ML, sync, reports
-│   │   └── test_backend.py
-│   ├── collector-mobile/  # Expo app (screens, components, services, store, SQLite)
-│   ├── recycler-web/      # Recycler verification console (single HTML file)
-│   └── admin-web/         # Admin oversight console (single HTML file)
-├── docs/                  # status.md, architecture.md, demo-script.md
-├── LICENSE                # MIT
-└── README.md
-```
-
-## Testing
+### tests
 
 ```bash
-# Backend — from apps/backend, with dependencies installed and a freshly seeded DB
-cd apps/backend && python test_backend.py
-
-# Mobile — from apps/collector-mobile
-cd apps/collector-mobile && npm test
+cd apps/backend
+python test_backend.py
 ```
 
-The backend suite covers health, lot CRUD, PIN verification and rejection paths,
-spatial matching, handover + EPR, aggregation, and reports. It requires FastAPI,
-SQLAlchemy, and the vision dependencies; it was not run in this cleanup environment.
-`npm run typecheck` is also available for the mobile app. CLIP inference with a real
-image remains an untested, deferred check.
+then, from a second terminal
 
-## Design decisions
+```bash
+cd apps/collector-mobile
+npm test
+```
 
-- **SQLite, not Postgres** — zero-cost, single file, offline-friendly demos.
-- **CLIP, not a fine-tuned model** — real zero-shot inference with no training dataset.
-- **Simulated payments and KYC** — no merchant account or identity-verification contract.
-- **Server-owned PINs** — the handover secret is generated and checked by the backend.
-- **Offline-first mobile** — local SQLite and a sync outbox for patchy connectivity.
-- **Data/logic separation** — recycler and context data live in seed files, not code.
+the recorded backend run in [status](docs/status.md) has all 22 assertions passing. note that it was not re-run during cleanup, since FastAPI, SQLAlchemy, and the vision deps were not installed there. the suite touches health, lot CRUD, PIN accept and reject paths, spatial matching, handover with EPR, aggregation, and reports. `npm run typecheck` is also there for mobile. CLIP on a real captured photo is still an unchecked box.
 
-## Roadmap
+## a demo walkthrough
 
-1. Verify CLIP against a real captured image (deferred; large model download).
-2. Replace national-context placeholders with real public data.
-3. Add an impact card to Home and a one-command startup.
-4. Finish the mobile offline sync queue, multi-photo lots, and network error states.
-5. Wire the newer backend routers (demands, admin, risk, recycler console) into polished
-   client workflows; add STT voice entry and a real payment gateway.
+1. open the mobile app and log in as `+919876543210`. you land on Home.
+2. tap Collect. take a photo, set the material to Copper, set weight to 35 kg.
+3. on Market, look at the going price and the live recycler offers.
+4. pick an offer. that creates the lot on the backend.
+5. on Handover, read the PIN the server issued.
+6. in the recycler console at `localhost:3000`, enter the lot id and that PIN, then verify.
+7. enter the delivered weight, confirm. the UTR and EPR receipt show up.
+8. back on the phone, the lot flips to `PAID` and Home stats refresh.
 
-See [docs/status.md](docs/status.md) for the full priority list and category scorecard.
+there is a signup and simulated-KYC walkthrough in [docs/demo-script.md](docs/demo-script.md). code `1234` is the demo OTP, no SMS is sent.
 
-## License
+## real vs still fake
+
+[docs/status.md](docs/status.md) is the honest list. it is a dated audit, not a live coverage report, and newer routers are not counted as extra coverage there.
+
+real, as in it actually runs. sqlite persistence, lot CRUD, server-generated and server-checked PINs, CLIP vision with local weights, spatial offer matching, collector accounts, EPR receipts, aggregator pooling, and the traceability handover.
+
+still fake, and labelled as such in code and in the API. payments and settlement UTRs, KYC identity checks, CPCB report numbers, the price forecast, and the national-context figures. OTP delivery is a fixed code, and selfie verification is skipped.
+
+the scorecard in that doc weighted the original 25 categories at roughly 55 percent. that number is from the audit, so read it as a snapshot. `/health` is the quick check when you are changing things.
+
+## things i would fix next
+
+- run CLIP against a real captured image and stop deferring it.
+- swap the national-context placeholders for real public data.
+- finish the mobile offline sync queue, multi-photo lots, and proper network error states.
+- add speech-to-text. TTS works, voice input does not.
+- bring the newer backend routers, demands, admin, risk, and the recycler console, into cleaner client flows.
+- add an impact card on Home and a one-command startup.
+- connect a real payment gateway and stop printing pretend UTRs.
+
+the full priority list is in [docs/status.md](docs/status.md).
+
+## license
 
 [MIT](LICENSE) © 2026 Sakshamcozykun.
